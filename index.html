@@ -93,7 +93,7 @@ form.type button{background:#10204f;color:#fff}
       <button class="mic" id="mic" type="button" aria-label="Répondre au micro"><span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.91V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.59a6 6 0 0 0 5-5.91Z"/></svg><br><span id="micl">Parler</span></span></button>
       <form class="type" id="tform"><input id="tin" inputmode="numeric" autocomplete="off" placeholder="?" aria-label="Réponse au clavier"><button type="submit">OK</button></form>
       <div class="bar"><i id="prog"></i></div>
-      <p class="note">Espace ou clic sur le micro pour parler. « Répète » pour réentendre, « passe » pour sauter.</p>
+      <p class="note">Tu peux répondre sans attendre la fin de la question. « Répète » pour réentendre, « passe » pour sauter.</p>
     </div>
     <div class="row" style="margin-top:14px"><button class="ghost" id="repeat" type="button">Répéter la question</button><button class="ghost" id="stop" type="button">Arrêter</button></div>
   </section>
@@ -179,38 +179,58 @@ const qText=(a,b)=>`${a} fois ${b} ?`;
 let listening=false,native=null;
 const NativeSR=window.SpeechRecognition||window.webkitSpeechRecognition;
 function setMic(on){listening=on;$('mic').classList.toggle('on',on);$('micl').textContent=on?'J’écoute…':'Parler';}
-let lastText='',settle=null;
-function onHeard(text,final){
+let lastText='',settle=null,base=0,seen=0,speaking=false,actx=null;
+function initAudio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();}catch(e){}}
+function ding(ok){if(!actx)return;try{const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime;o.type='sine';o.frequency.setValueAtTime(ok?880:220,t);if(ok)o.frequency.setValueAtTime(1320,t+.09);g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+(ok?.3:.4));o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.45);}catch(e){}}
+// enlève l'écho de la question lue par le téléphone (« sept fois huit »)
+function stripEcho(t){
+  const n=t.toLowerCase().replace(/[×*]/g,' fois ').replace(/(\d)\s*x\s*(\d)/g,'$1 fois $2');
+  return n.replace(/(\S+\s+)?fois(\s+\S+)?/g,' ').replace(/\s+/g,' ').trim();
+}
+function onHeard(raw,final){
   if(!game.active||game.locked)return;
+  const text=stripEcho(raw);
+  clearTimeout(settle);
+  if(!text){lastText='';return;}
+  // pendant la lecture, un nombre seul égal à un facteur est sans doute l'écho du début de la question
+  if(speaking&&!final){const v=parseAnswer(text);if(v===game.a||v===game.b)return;}
   lastText=text;
   $('heard').textContent='« '+text+' »';
-  clearTimeout(settle);
   if(!final){
     // iPhone : le résultat « final » n'arrive pas toujours, on valide après un court silence
-    if(parseAnswer(text)!==null||isRepeat(text)||isSkip(text))settle=setTimeout(()=>onHeard(lastText,true),1300);
+    const v=parseAnswer(text),good=game.a*game.b;
+    // bonne réponse qui ne peut pas être le début d'un nombre plus long : on valide tout de suite
+    if(v===good&&good>10&&good%10!==0){onHeard(raw,true);return;}
+    if(v!==null||isRepeat(text)||isSkip(text))settle=setTimeout(()=>onHeard(lastText,true),1000);
     return;
   }
   lastText='';
-  if(isRepeat(text)){stopListen();ask(true);return;}
-  if(isSkip(text)){stopListen();answer(null);return;}
+  if(isRepeat(text)){pauseListen();ask(true);return;}
+  if(isSkip(text)){pauseListen();answer(null);return;}
   const n=parseAnswer(text);
-  if(n!==null){stopListen();answer(n);}
+  if(n!==null){pauseListen();answer(n);}
   else{$('heard').textContent='« '+text+' » : je n\u2019ai pas compris de nombre, réessaie.';}
 }
-function startListen(fromTap){
-  if(listening||!game.active||game.locked)return Promise.resolve();
+function startListen(){
+  if(!game.active)return Promise.resolve();
   $('heard').textContent='';lastText='';
+  if(native){base=seen;setMic(true);return Promise.resolve();}
+  if(listening||game.locked)return Promise.resolve();
   if(dict){setMic(true);return dict.start().catch(e=>{setMic(false);if(e&&e.code==='not_granted'){dict=null;micNote();}throw e;});}
   if(NativeSR){
-    try{native=new NativeSR();native.lang='fr-FR';native.interimResults=true;native.continuous=false;native.maxAlternatives=1;
-      native.onresult=ev=>{let t='';let fin=false;for(let i=0;i<ev.results.length;i++){t+=ev.results[i][0].transcript;if(ev.results[i].isFinal)fin=true;}onHeard(t.trim(),fin);};
-      native.onend=()=>{setMic(false);native=null;if(lastText)onHeard(lastText,true);else if(game.active&&!game.locked&&!$('heard').textContent)$('heard').textContent='Touche le micro pour répondre.';};
-      native.onerror=ev=>{setMic(false);if(ev.error==='not-allowed'||ev.error==='service-not-allowed')$('heard').textContent='Touche le micro pour répondre.';};
-      native.start();setMic(true);return Promise.resolve();}catch(e){setMic(false);$('heard').textContent='Touche le micro pour répondre.';return Promise.reject(e);}
+    // une seule écoute continue pour toute la partie : l'iPhone n'autorise à rallumer le micro qu'après un toucher
+    try{const r=new NativeSR();native=r;r.lang='fr-FR';r.interimResults=true;r.continuous=true;r.maxAlternatives=1;base=0;seen=0;
+      r.onresult=ev=>{seen=ev.results.length;if(game.locked)return;let t='',fin=true,any=false;for(let i=base;i<ev.results.length;i++){t+=ev.results[i][0].transcript;any=true;if(!ev.results[i].isFinal)fin=false;}if(any)onHeard(t.trim(),fin);};
+      r.onend=()=>{if(native!==r)return;native=null;setMic(false);
+        if(lastText&&!game.locked){onHeard(lastText,true);return;}
+        if(game.active){startListen().catch(()=>{$('heard').textContent='Touche le micro pour répondre.';});}};
+      r.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){native=null;setMic(false);$('heard').textContent='Touche le micro pour répondre.';}};
+      r.start();setMic(true);return Promise.resolve();}catch(e){native=null;setMic(false);$('heard').textContent='Touche le micro pour répondre.';return Promise.reject(e);}
   }
   return Promise.reject({code:'none'});
 }
-function stopListen(){clearTimeout(settle);if(dict&&listening){dict.stop().catch(()=>{});}if(native){const n=native;native=null;n.onend=null;n.onresult=null;try{n.abort()}catch(e){}}setMic(false);}
+function pauseListen(){clearTimeout(settle);lastText='';if(native){base=seen;return;}if(dict&&listening){dict.stop().catch(()=>{});setMic(false);}}
+function stopListen(){clearTimeout(settle);lastText='';if(dict&&listening){dict.stop().catch(()=>{});}if(native){const n=native;native=null;n.onend=null;n.onresult=null;try{n.abort()}catch(e){}}setMic(false);}
 const micOK=()=>!!(dict||NativeSR);
 function micNote(){
   $('capnote').textContent=micOK()?'Micro prêt. La première fois, le navigateur te demandera la permission.':'Le micro n’est pas disponible dans ce navigateur (par exemple Safari sur iPhone) : tu peux répondre au clavier. Chrome ou l’appli Claude sur ordinateur permettent de répondre à voix haute.';
@@ -235,7 +255,7 @@ function nextPair(){
 }
 function start(pool){
   if(!pool&&!tables.length){$('capnote').textContent='Choisis au moins une table.';return;}
-  Object.assign(game,{active:true,locked:false,i:0,score:0,streak:0,errors:[],last:null,list:pool?buildList(pool):[]});
+  initAudio();Object.assign(game,{active:true,locked:false,times:[],i:0,score:0,streak:0,errors:[],last:null,list:pool?buildList(pool):[]});
   game.total=pool?game.list.length:count;
   $('setup').hidden=true;$('end').hidden=true;$('play').hidden=false;
   ask(false);
@@ -248,21 +268,25 @@ async function ask(again){
   $('sc').textContent=game.score;$('st').textContent=game.streak;
   $('prog').style.width=game.total?(game.i/game.total*100)+'%':'0';
   $('verdict').textContent='';$('verdict').className='verdict';$('heard').textContent='';$('tin').value='';
-  stopListen();
-  await say(qText(game.a,game.b));
-  await new Promise(r=>setTimeout(r,250));
-  if(!game.active)return;
-  game.locked=false;
+  pauseListen();
+  game.locked=false;base=seen;game.t0=performance.now();
   startListen().catch(()=>{ if(!micOK())$('tin').focus(); });
+  speaking=true;say(qText(game.a,game.b)).then(()=>{speaking=false;});
 }
 async function answer(n){
   if(game.locked||!game.active)return;
-  game.locked=true;stopListen();
+  game.locked=true;pauseListen();
+  if('speechSynthesis' in window)speechSynthesis.cancel();speaking=false;
+  const sec=(performance.now()-game.t0)/1000;
   const good=game.a*game.b;
-  if(n===good){game.score++;game.streak++;$('verdict').textContent='Bravo ! '+good;$('verdict').className='verdict ok';
-    await say(game.streak>=5&&game.streak%5===0?`Bravo ! ${game.streak} à la suite !`:'Bravo !');}
+  if(n===good){game.score++;game.streak++;game.times.push(sec);
+    $('verdict').textContent=`Bravo ! ${good} · ${sec.toFixed(1).replace('.',',')} s`;$('verdict').className='verdict ok';
+    ding(true);
+    if(game.streak>=5&&game.streak%5===0)await say(`${game.streak} à la suite !`);
+    else await new Promise(r=>setTimeout(r,700));}
   else{game.streak=0;game.errors.push([game.a,game.b]);
     $('verdict').textContent=(n===null?'':'Non, ')+`${game.a} × ${game.b} = ${good}`;$('verdict').className='verdict ko';
+    ding(false);
     await say((n===null?'':'Non. ')+`${game.a} fois ${game.b}, ${good}.`);
     await new Promise(r=>setTimeout(r,600));}
   $('sc').textContent=game.score;$('st').textContent=game.streak;
@@ -278,7 +302,8 @@ function finish(){
   $('final').textContent=`${game.score} / ${tot}`;
   const r=tot?game.score/tot:0;
   const m=r===1?'Parfait, aucune erreur !':r>=.8?'Très bien !':r>=.5?'Pas mal, continue !':'Courage, on recommence ?';
-  $('msg').textContent=m;
+  const avg=game.times.length?game.times.reduce((x,y)=>x+y,0)/game.times.length:0;
+  $('msg').textContent=m+(avg?` Temps moyen par bonne réponse : ${avg.toFixed(1).replace('.',',')} s.`:'');
   const uniq=[...new Map(game.errors.map(e=>[e.join('x'),e])).values()];
   game.lastErrors=uniq;
   $('errs').innerHTML=uniq.map(([a,b])=>`<span>${a} × ${b} = ${a*b}</span>`).join('');
@@ -291,8 +316,8 @@ $('again').onclick=()=>start(null);
 $('redo').onclick=()=>start(game.lastErrors);
 $('back').onclick=()=>{$('end').hidden=true;$('setup').hidden=false;};
 $('stop').onclick=()=>{game.active=false;stopListen();if(tts)tts.stop&&tts.stop();if('speechSynthesis' in window)speechSynthesis.cancel();finish();};
-$('repeat').onclick=()=>{if(game.active){game.locked=false;stopListen();ask(true);}};
-$('mic').onclick=()=>{if(listening)stopListen();else{if('speechSynthesis' in window)speechSynthesis.cancel();startListen(true).catch(()=>{});}};
+$('repeat').onclick=()=>{if(game.active){game.locked=false;pauseListen();ask(true);}};
+$('mic').onclick=()=>{if(listening)stopListen();else{if('speechSynthesis' in window)speechSynthesis.cancel();startListen().catch(()=>{});}};
 $('tform').onsubmit=e=>{e.preventDefault();const v=$('tin').value.trim();if(!v)return;const n=parseAnswer(v);if(n!==null){game.locked=false;answer(n);}};
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!$('play').hidden&&document.activeElement!==$('tin')){e.preventDefault();$('mic').click();}});
 
