@@ -173,33 +173,44 @@ const say=async txt=>{
   if(tts){try{await tts.speak(txt,{language:'fr'});return}catch(e){if(e&&e.code==='not_granted')tts=null;}}
   if('speechSynthesis' in window){await new Promise(r=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='fr-FR';u.rate=1;const v=speechSynthesis.getVoices().find(v=>/^fr/i.test(v.lang));if(v)u.voice=v;u.onend=r;u.onerror=r;speechSynthesis.speak(u);setTimeout(r,4000)}catch(e){r()}});}
 };
-const qText=(a,b)=>`${a} fois ${b}`;
+const qText=(a,b)=>`${a} fois ${b} ?`;
 
 /* ---------- micro ---------- */
 let listening=false,native=null;
 const NativeSR=window.SpeechRecognition||window.webkitSpeechRecognition;
 function setMic(on){listening=on;$('mic').classList.toggle('on',on);$('micl').textContent=on?'J’écoute…':'Parler';}
+let lastText='',settle=null;
 function onHeard(text,final){
+  if(!game.active||game.locked)return;
+  lastText=text;
   $('heard').textContent='« '+text+' »';
-  if(!final||!game.active||game.locked)return;
+  clearTimeout(settle);
+  if(!final){
+    // iPhone : le résultat « final » n'arrive pas toujours, on valide après un court silence
+    if(parseAnswer(text)!==null||isRepeat(text)||isSkip(text))settle=setTimeout(()=>onHeard(lastText,true),1300);
+    return;
+  }
+  lastText='';
   if(isRepeat(text)){stopListen();ask(true);return;}
   if(isSkip(text)){stopListen();answer(null);return;}
   const n=parseAnswer(text);
   if(n!==null){stopListen();answer(n);}
+  else{$('heard').textContent='« '+text+' » : je n\u2019ai pas compris de nombre, réessaie.';}
 }
-function startListen(){
+function startListen(fromTap){
   if(listening||!game.active||game.locked)return Promise.resolve();
-  $('heard').textContent='';
+  $('heard').textContent='';lastText='';
   if(dict){setMic(true);return dict.start().catch(e=>{setMic(false);if(e&&e.code==='not_granted'){dict=null;micNote();}throw e;});}
   if(NativeSR){
-    try{native=new NativeSR();native.lang='fr-FR';native.interimResults=true;native.maxAlternatives=3;
-      native.onresult=ev=>{const r=ev.results[ev.results.length-1];onHeard(r[0].transcript,r.isFinal);};
-      native.onend=()=>setMic(false);native.onerror=()=>setMic(false);
-      native.start();setMic(true);return Promise.resolve();}catch(e){setMic(false);return Promise.reject(e);}
+    try{native=new NativeSR();native.lang='fr-FR';native.interimResults=true;native.continuous=false;native.maxAlternatives=1;
+      native.onresult=ev=>{let t='';let fin=false;for(let i=0;i<ev.results.length;i++){t+=ev.results[i][0].transcript;if(ev.results[i].isFinal)fin=true;}onHeard(t.trim(),fin);};
+      native.onend=()=>{setMic(false);native=null;if(lastText)onHeard(lastText,true);else if(game.active&&!game.locked&&!$('heard').textContent)$('heard').textContent='Touche le micro pour répondre.';};
+      native.onerror=ev=>{setMic(false);if(ev.error==='not-allowed'||ev.error==='service-not-allowed')$('heard').textContent='Touche le micro pour répondre.';};
+      native.start();setMic(true);return Promise.resolve();}catch(e){setMic(false);$('heard').textContent='Touche le micro pour répondre.';return Promise.reject(e);}
   }
   return Promise.reject({code:'none'});
 }
-function stopListen(){if(dict&&listening){dict.stop().catch(()=>{});}if(native){try{native.abort()}catch(e){}native=null;}setMic(false);}
+function stopListen(){clearTimeout(settle);if(dict&&listening){dict.stop().catch(()=>{});}if(native){const n=native;native=null;n.onend=null;n.onresult=null;try{n.abort()}catch(e){}}setMic(false);}
 const micOK=()=>!!(dict||NativeSR);
 function micNote(){
   $('capnote').textContent=micOK()?'Micro prêt. La première fois, le navigateur te demandera la permission.':'Le micro n’est pas disponible dans ce navigateur (par exemple Safari sur iPhone) : tu peux répondre au clavier. Chrome ou l’appli Claude sur ordinateur permettent de répondre à voix haute.';
@@ -239,6 +250,7 @@ async function ask(again){
   $('verdict').textContent='';$('verdict').className='verdict';$('heard').textContent='';$('tin').value='';
   stopListen();
   await say(qText(game.a,game.b));
+  await new Promise(r=>setTimeout(r,250));
   if(!game.active)return;
   game.locked=false;
   startListen().catch(()=>{ if(!micOK())$('tin').focus(); });
@@ -280,7 +292,7 @@ $('redo').onclick=()=>start(game.lastErrors);
 $('back').onclick=()=>{$('end').hidden=true;$('setup').hidden=false;};
 $('stop').onclick=()=>{game.active=false;stopListen();if(tts)tts.stop&&tts.stop();if('speechSynthesis' in window)speechSynthesis.cancel();finish();};
 $('repeat').onclick=()=>{if(game.active){game.locked=false;stopListen();ask(true);}};
-$('mic').onclick=()=>{if(listening)stopListen();else startListen().catch(()=>{});};
+$('mic').onclick=()=>{if(listening)stopListen();else{if('speechSynthesis' in window)speechSynthesis.cancel();startListen(true).catch(()=>{});}};
 $('tform').onsubmit=e=>{e.preventDefault();const v=$('tin').value.trim();if(!v)return;const n=parseAnswer(v);if(n!==null){game.locked=false;answer(n);}};
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!$('play').hidden&&document.activeElement!==$('tin')){e.preventDefault();$('mic').click();}});
 
