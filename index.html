@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f4fd8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tables">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="icon" href="icon-512.png">
+<title>Tables à l'oral</title>
+<meta name="claude:search" content="Entraînement aux tables de multiplication de 1 à 11, à l'oral. L'application lit chaque calcul à voix haute, on répond au micro ou au clavier, et elle dit si c'est juste avant de passer au suivant. Score, série en cours et liste des erreurs à revoir, sur un grand fond bleu avec des chiffres jaunes. Genre calcul mental, flashcards, quiz de maths.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#1f4fd8,#0d1f5c);--ink:#fff;--soft:light-dark(#c9d6ff,#9fb0e6);--card:light-dark(#fff,#16296e);--cink:light-dark(#10204f,#eef2ff);--acc:#ffd23f;--ok:#2fd27a;--ko:#ff5a5a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+main{max-width:760px;margin:0 auto;padding:20px 16px 40px}
+h1{font:800 clamp(30px,6vw,44px)/1.05 "Baloo 2",system-ui,sans-serif;margin:8px 0 4px}
+p{margin:0 0 12px}
+.sub{color:var(--soft)}
+button,input{font:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:10px 18px;font-weight:800}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.big{background:var(--acc);color:#10204f;font-size:20px;padding:14px 28px}
+.ghost{background:transparent;color:var(--ink);border:2px solid var(--soft)}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px;margin:10px 0 18px}
+.chip{background:transparent;color:var(--ink);border:2px solid var(--soft);font:800 22px "Baloo 2",sans-serif;min-height:56px}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#10204f}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.seg button{background:transparent;color:var(--ink);border:2px solid var(--soft)}
+.seg button[aria-pressed=true]{background:#fff;color:#10204f;border-color:#fff}
+label.lbl{font-weight:800;display:block;margin-top:6px}
+.stage{background:var(--card);color:var(--cink);border-radius:28px;padding:22px 18px 26px;text-align:center;margin-top:12px}
+.stats{display:flex;justify-content:space-between;gap:10px;font-weight:800;font-size:15px;flex-wrap:wrap}
+.stats b{font:800 22px "Baloo 2",sans-serif}
+.q{font:800 clamp(64px,17vw,128px)/1 "Baloo 2",sans-serif;margin:18px 0 6px;letter-spacing:.01em}
+.q span{color:#1f4fd8}
+:root[data-theme=dark] .q span{color:var(--acc)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .q span{color:var(--acc)}}
+.heard{min-height:30px;font-size:18px;color:inherit;opacity:.75}
+.verdict{min-height:44px;font:800 28px "Baloo 2",sans-serif}
+.verdict.ok{color:var(--ok)}.verdict.ko{color:var(--ko)}
+.mic{width:120px;height:120px;border-radius:50%;background:#1f4fd8;color:#fff;margin:10px auto;display:grid;place-items:center;font-size:15px;line-height:1.2;padding:8px}
+.mic svg{width:40px;height:40px}
+.mic.on{background:var(--ko);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 16px rgba(255,90,90,.25)}}
+@media (prefers-reduced-motion:reduce){.mic.on{animation:none}}
+form.type{display:flex;gap:8px;justify-content:center;margin-top:12px}
+form.type input{width:120px;font-size:22px;text-align:center;border-radius:14px;border:2px solid #9fb0e6;padding:8px;background:transparent;color:inherit}
+form.type button{background:#10204f;color:#fff}
+:root[data-theme=dark] form.type button{background:var(--acc);color:#10204f}
+.bar{height:10px;background:rgba(127,140,180,.25);border-radius:6px;overflow:hidden;margin-top:14px}
+.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+.note{font-size:14px;color:var(--soft);margin-top:14px}
+.stage .note{color:inherit;opacity:.7}
+.errs{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0}
+.errs span{background:rgba(255,90,90,.15);color:inherit;border-radius:10px;padding:6px 10px;font-weight:800}
+.score{font:800 clamp(56px,14vw,96px)/1 "Baloo 2",sans-serif;color:#1f4fd8;margin:10px 0}
+:root[data-theme=dark] .score{color:var(--acc)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Tables à l'oral</h1>
+  <p class="sub">L'appli lit le calcul, tu réponds à voix haute.</p>
+
+  <section id="setup">
+    <label class="lbl">Tables à travailler</label>
+    <div class="chips" id="chips"></div>
+    <div class="row">
+      <button class="ghost" id="all" type="button">Toutes</button>
+      <button class="ghost" id="none" type="button">Aucune</button>
+    </div>
+    <label class="lbl">Nombre de questions</label>
+    <div class="row seg" id="count"></div>
+    <label class="lbl">Multiplier jusqu'à</label>
+    <div class="row seg" id="upto"></div>
+    <div class="row"><button class="big" id="go" type="button">Commencer</button></div>
+    <p class="note" id="capnote">Vérification du micro…</p>
+  </section>
+
+  <section id="play" hidden>
+    <div class="stage">
+      <div class="stats"><span>Question <b id="n">1</b><span id="tot"></span></span><span>Score <b id="sc">0</b></span><span>Série <b id="st">0</b></span></div>
+      <div class="q" id="q">7 × 8</div>
+      <div class="heard" id="heard"></div>
+      <div class="verdict" id="verdict"></div>
+      <button class="mic" id="mic" type="button" aria-label="Répondre au micro"><span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.91V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.59a6 6 0 0 0 5-5.91Z"/></svg><br><span id="micl">Parler</span></span></button>
+      <form class="type" id="tform"><input id="tin" inputmode="numeric" autocomplete="off" placeholder="?" aria-label="Réponse au clavier"><button type="submit">OK</button></form>
+      <div class="bar"><i id="prog"></i></div>
+      <p class="note">Espace ou clic sur le micro pour parler. « Répète » pour réentendre, « passe » pour sauter.</p>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="ghost" id="repeat" type="button">Répéter la question</button><button class="ghost" id="stop" type="button">Arrêter</button></div>
+  </section>
+
+  <section id="end" hidden>
+    <div class="stage">
+      <p style="font-weight:800;margin:0">Résultat</p>
+      <div class="score" id="final"></div>
+      <p id="msg"></p>
+      <div id="errwrap"><p style="font-weight:800;margin:6px 0 0">À revoir</p><div class="errs" id="errs"></div></div>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="big" id="again" type="button">Rejouer</button><button class="ghost" id="redo" type="button">Revoir mes erreurs</button><button class="ghost" id="back" type="button">Changer les tables</button></div>
+  </section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem('tables-oral-'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('tables-oral-'+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- réglages ---------- */
+let tables=store.get('tables',[2,3,4,5,6,7,8,9,10,11]);
+let count=store.get('count',20);
+let upto=store.get('upto',10);
+const drawChips=()=>{$('chips').innerHTML=Array.from({length:11},(_,i)=>i+1).map(t=>`<button type="button" class="chip" data-t="${t}" aria-pressed="${tables.includes(t)}">${t}</button>`).join('');};
+const drawSeg=(id,opts,cur,lab)=>{$(id).innerHTML=opts.map(o=>`<button type="button" data-v="${o}" aria-pressed="${o===cur}">${lab(o)}</button>`).join('');};
+const drawAll=()=>{drawChips();drawSeg('count',[10,20,30,0],count,o=>o||'Sans fin');drawSeg('upto',[10,11,12],upto,o=>'× '+o);};
+drawAll();
+$('chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const t=+b.dataset.t;tables=tables.includes(t)?tables.filter(x=>x!==t):[...tables,t].sort((a,b)=>a-b);store.set('tables',tables);drawChips();};
+$('all').onclick=()=>{tables=[1,2,3,4,5,6,7,8,9,10,11];store.set('tables',tables);drawChips();};
+$('none').onclick=()=>{tables=[];store.set('tables',tables);drawChips();};
+$('count').onclick=e=>{const b=e.target.closest('button');if(!b)return;count=+b.dataset.v;store.set('count',count);drawAll();};
+$('upto').onclick=e=>{const b=e.target.closest('button');if(!b)return;upto=+b.dataset.v;store.set('upto',upto);drawAll();};
+
+/* ---------- nombres dits en français ---------- */
+const W={zero:0,un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14,quinze:15,seize:16,vingt:20,vingts:20,trente:30,quarante:40,cinquante:50,soixante:60,cent:100,cents:100};
+const SOUND={sang:'cent',sans:'cent',san:'cent',sens:'cent',cet:'sept',cette:'sept',set:'sept',de:'deux',des:'deux',ui:'huit',oui:'huit',neuve:'neuf',dis:'dix',dit:'dix',six:'six',sis:'six',cinque:'cinq',saint:'cinq',sain:'cinq',quatres:'quatre',vain:'vingt',vin:'vingt',vins:'vingt',vint:'vingt',hein:'un',trente:'trente',trentes:'trente'};
+function wordsToNum(tokens){
+  // renvoie le nombre formé par une suite de mots, ou null
+  let total=0,cur=0,any=false;
+  for(let i=0;i<tokens.length;i++){
+    let w=tokens[i];
+    if(w==='et')continue;
+    if(w==='quatre'&&/^vingts?$/.test(tokens[i+1]||'')){cur+=80;i++;any=true;continue;}
+    if(!(w in W))return null;
+    const v=W[w];any=true;
+    if(v===100){total+=(cur||1)*100;cur=0;}
+    else if(v>=10&&v<=16&&cur%10===0&&cur>=60&&cur!==0&&(cur===60||cur===80)){cur+=v;}
+    else if(v<10&&cur%10===0&&cur>=20){cur+=v;}
+    else if(v>=7&&v<10&&cur===10){cur+=v;}
+    else if(v<17&&cur===0){cur=v;}
+    else if(v>=20&&cur===0){cur=v;}
+    else if(v===10&&cur%10===0){cur+=10;}
+    else return null;
+  }
+  return any?total+cur:null;
+}
+function parseAnswer(text){
+  const raw=text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  const digits=raw.match(/\d+/g);
+  if(digits)return +digits[digits.length-1];
+  const toks=raw.replace(/[-',.!?]/g,' ').split(/\s+/).filter(Boolean).map(w=>SOUND[w]||w);
+  // dernière suite de mots-nombres de la phrase
+  let e=toks.length;
+  while(e>0&&!(toks[e-1] in W))e--;
+  if(!e)return null;
+  let s=e;
+  while(s>0&&(toks[s-1] in W||toks[s-1]==='et'))s--;
+  for(let k=s;k<e;k++){const v=wordsToNum(toks.slice(k,e));if(v!==null)return v;}
+  return null;
+}
+const isRepeat=t=>/r[eé]p[eè]t|redi|encore|quoi/i.test(t);
+const isSkip=t=>/pass|suivant|sais pas/i.test(t);
+
+/* ---------- voix (lecture) ---------- */
+let tts=null,dict=null;
+const say=async txt=>{
+  if(tts){try{await tts.speak(txt,{language:'fr'});return}catch(e){if(e&&e.code==='not_granted')tts=null;}}
+  if('speechSynthesis' in window){await new Promise(r=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='fr-FR';u.rate=1;const v=speechSynthesis.getVoices().find(v=>/^fr/i.test(v.lang));if(v)u.voice=v;u.onend=r;u.onerror=r;speechSynthesis.speak(u);setTimeout(r,4000)}catch(e){r()}});}
+};
+const qText=(a,b)=>`${a} fois ${b}`;
+
+/* ---------- micro ---------- */
+let listening=false,native=null;
+const NativeSR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function setMic(on){listening=on;$('mic').classList.toggle('on',on);$('micl').textContent=on?'J’écoute…':'Parler';}
+function onHeard(text,final){
+  $('heard').textContent='« '+text+' »';
+  if(!final||!game.active||game.locked)return;
+  if(isRepeat(text)){stopListen();ask(true);return;}
+  if(isSkip(text)){stopListen();answer(null);return;}
+  const n=parseAnswer(text);
+  if(n!==null){stopListen();answer(n);}
+}
+function startListen(){
+  if(listening||!game.active||game.locked)return Promise.resolve();
+  $('heard').textContent='';
+  if(dict){setMic(true);return dict.start().catch(e=>{setMic(false);if(e&&e.code==='not_granted'){dict=null;micNote();}throw e;});}
+  if(NativeSR){
+    try{native=new NativeSR();native.lang='fr-FR';native.interimResults=true;native.maxAlternatives=3;
+      native.onresult=ev=>{const r=ev.results[ev.results.length-1];onHeard(r[0].transcript,r.isFinal);};
+      native.onend=()=>setMic(false);native.onerror=()=>setMic(false);
+      native.start();setMic(true);return Promise.resolve();}catch(e){setMic(false);return Promise.reject(e);}
+  }
+  return Promise.reject({code:'none'});
+}
+function stopListen(){if(dict&&listening){dict.stop().catch(()=>{});}if(native){try{native.abort()}catch(e){}native=null;}setMic(false);}
+const micOK=()=>!!(dict||NativeSR);
+function micNote(){
+  $('capnote').textContent=micOK()?'Micro prêt. La première fois, le navigateur te demandera la permission.':'Le micro n’est pas disponible dans ce navigateur (par exemple Safari sur iPhone) : tu peux répondre au clavier. Chrome ou l’appli Claude sur ordinateur permettent de répondre à voix haute.';
+  $('mic').hidden=!micOK();
+}
+
+/* ---------- partie ---------- */
+const game={active:false,locked:false,list:[],i:0,score:0,streak:0,errors:[],a:0,b:0};
+function buildList(pool){
+  const out=[];
+  if(pool){for(let r=0;r<2;r++)out.push(...[...pool].sort(()=>Math.random()-.5));}
+  return out;
+}
+function nextPair(){
+  if(game.list.length)return game.list[game.i]||null;
+  if(count&&game.i>=count)return null;
+  let a,b,tries=0;
+  do{a=tables[Math.floor(Math.random()*tables.length)];b=1+Math.floor(Math.random()*upto);tries++;}
+  while(tries<20&&game.last&&a===game.last[0]&&b===game.last[1]);
+  game.last=[a,b];
+  return Math.random()<.5?[a,b]:[b,a];
+}
+function start(pool){
+  if(!pool&&!tables.length){$('capnote').textContent='Choisis au moins une table.';return;}
+  Object.assign(game,{active:true,locked:false,i:0,score:0,streak:0,errors:[],last:null,list:pool?buildList(pool):[]});
+  game.total=pool?game.list.length:count;
+  $('setup').hidden=true;$('end').hidden=true;$('play').hidden=false;
+  ask(false);
+}
+async function ask(again){
+  if(!again){const p=nextPair();if(!p)return finish();[game.a,game.b]=p;}
+  game.locked=true;
+  $('q').innerHTML=`${game.a} <span>×</span> ${game.b}`;
+  $('n').textContent=game.i+1;$('tot').textContent=game.total?' / '+game.total:'';
+  $('sc').textContent=game.score;$('st').textContent=game.streak;
+  $('prog').style.width=game.total?(game.i/game.total*100)+'%':'0';
+  $('verdict').textContent='';$('verdict').className='verdict';$('heard').textContent='';$('tin').value='';
+  stopListen();
+  await say(qText(game.a,game.b));
+  if(!game.active)return;
+  game.locked=false;
+  startListen().catch(()=>{ if(!micOK())$('tin').focus(); });
+}
+async function answer(n){
+  if(game.locked||!game.active)return;
+  game.locked=true;stopListen();
+  const good=game.a*game.b;
+  if(n===good){game.score++;game.streak++;$('verdict').textContent='Bravo ! '+good;$('verdict').className='verdict ok';
+    await say(game.streak>=5&&game.streak%5===0?`Bravo ! ${game.streak} à la suite !`:'Bravo !');}
+  else{game.streak=0;game.errors.push([game.a,game.b]);
+    $('verdict').textContent=(n===null?'':'Non, ')+`${game.a} × ${game.b} = ${good}`;$('verdict').className='verdict ko';
+    await say((n===null?'':'Non. ')+`${game.a} fois ${game.b}, ${good}.`);
+    await new Promise(r=>setTimeout(r,600));}
+  $('sc').textContent=game.score;$('st').textContent=game.streak;
+  if(!game.active)return;
+  game.i++;
+  if(game.total&&game.i>=game.total)return finish();
+  ask(false);
+}
+function finish(){
+  game.active=false;stopListen();
+  $('play').hidden=true;$('end').hidden=false;
+  const tot=game.i;
+  $('final').textContent=`${game.score} / ${tot}`;
+  const r=tot?game.score/tot:0;
+  const m=r===1?'Parfait, aucune erreur !':r>=.8?'Très bien !':r>=.5?'Pas mal, continue !':'Courage, on recommence ?';
+  $('msg').textContent=m;
+  const uniq=[...new Map(game.errors.map(e=>[e.join('x'),e])).values()];
+  game.lastErrors=uniq;
+  $('errs').innerHTML=uniq.map(([a,b])=>`<span>${a} × ${b} = ${a*b}</span>`).join('');
+  $('errwrap').hidden=!uniq.length;$('redo').hidden=!uniq.length;
+  say(`${game.score} sur ${tot}. ${m}`);
+}
+
+$('go').onclick=()=>start(null);
+$('again').onclick=()=>start(null);
+$('redo').onclick=()=>start(game.lastErrors);
+$('back').onclick=()=>{$('end').hidden=true;$('setup').hidden=false;};
+$('stop').onclick=()=>{game.active=false;stopListen();if(tts)tts.stop&&tts.stop();if('speechSynthesis' in window)speechSynthesis.cancel();finish();};
+$('repeat').onclick=()=>{if(game.active){game.locked=false;stopListen();ask(true);}};
+$('mic').onclick=()=>{if(listening)stopListen();else startListen().catch(()=>{});};
+$('tform').onsubmit=e=>{e.preventDefault();const v=$('tin').value.trim();if(!v)return;const n=parseAnswer(v);if(n!==null){game.locked=false;answer(n);}};
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!$('play').hidden&&document.activeElement!==$('tin')){e.preventDefault();$('mic').click();}});
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+micNote();
+if(window.claude&&claude.use){
+  claude.use('dictation').then(d=>{if(d){dict=d;d.onPartial(({text})=>onHeard(text,false));d.onFinal(({text})=>onHeard(text,true));d.onState(({state})=>setMic(state==='listening'));}micNote();}).catch(()=>{});
+  claude.use('tts').then(t=>{if(t)tts=t;}).catch(()=>{});
+  claude.use('ui').catch(()=>{});
+}
+}
+</script>
+</body>
+</html>
