@@ -183,7 +183,7 @@ const qText=(a,b)=>`${a} fois ${b} ?`;
 let listening=false,native=null;
 const NativeSR=window.SpeechRecognition||window.webkitSpeechRecognition;
 function setMic(on){listening=on;$('mic').classList.toggle('on',on);$('micl').textContent=on?'J’écoute…':'Parler';}
-let lastText='',settle=null,base=0,seen=0,speaking=false,actx=null;
+let lastText='',settle=null,base=0,seen=0,full='',baseFull='',speaking=false,actx=null;
 function initAudio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();}catch(e){}}
 function ding(ok){if(!actx)return;try{const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime;o.type='sine';o.frequency.setValueAtTime(ok?880:220,t);if(ok)o.frequency.setValueAtTime(1320,t+.09);g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+(ok?.3:.4));o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.45);}catch(e){}}
 // enlève l'écho de la question lue par le téléphone (« sept fois huit »)
@@ -204,8 +204,8 @@ function onHeard(raw,final){
     // iPhone : le résultat « final » n'arrive pas toujours, on valide après un court silence
     const v=parseAnswer(text),good=game.a*game.b;
     // bonne réponse qui ne peut pas être le début d'un nombre plus long : on valide tout de suite
-    if(v===good&&good>10&&good%10!==0){onHeard(raw,true);return;}
-    if(v!==null||isRepeat(text)||isSkip(text))settle=setTimeout(()=>onHeard(lastText,true),1000);
+    if(v===good&&!(good<=10||good%10===0||good===4)){onHeard(raw,true);return;}
+    if(v!==null||isRepeat(text)||isSkip(text))settle=setTimeout(()=>onHeard(lastText,true),v===good?450:800);
     return;
   }
   lastText='';
@@ -218,13 +218,19 @@ function onHeard(raw,final){
 function startListen(){
   if(!game.active)return Promise.resolve();
   $('heard').textContent='';lastText='';
-  if(native){base=seen;setMic(true);return Promise.resolve();}
+  if(native){baseFull=full;setMic(true);return Promise.resolve();}
   if(listening||game.locked)return Promise.resolve();
   if(dict){setMic(true);return dict.start().catch(e=>{setMic(false);if(e&&e.code==='not_granted'){dict=null;micNote();}throw e;});}
   if(NativeSR){
     // une seule écoute continue pour toute la partie : l'iPhone n'autorise à rallumer le micro qu'après un toucher
-    try{const r=new NativeSR();native=r;r.lang='fr-FR';r.interimResults=true;r.continuous=true;r.maxAlternatives=1;base=0;seen=0;
-      r.onresult=ev=>{seen=ev.results.length;if(game.locked)return;let t='',fin=true,any=false;for(let i=base;i<ev.results.length;i++){t+=ev.results[i][0].transcript;any=true;if(!ev.results[i].isFinal)fin=false;}if(any)onHeard(t.trim(),fin);};
+    try{const r=new NativeSR();native=r;r.lang='fr-FR';r.interimResults=true;r.continuous=true;r.maxAlternatives=1;full='';baseFull='';
+      r.onresult=ev=>{let t='';for(let i=0;i<ev.results.length;i++)t+=' '+ev.results[i][0].transcript;full=t.replace(/\s+/g,' ').trim();
+        if(game.locked){baseFull=full;return;}
+        if(full===baseFull)return;
+        // Safari sur iPhone garde tout dans une seule phrase qui s'allonge : on ne lit que la partie dite depuis la question
+        let tail;if(full.startsWith(baseFull))tail=full.slice(baseFull.length);
+        else{const w=full.split(' '),k=Math.max(1,Math.min(4,w.length-baseFull.split(' ').filter(Boolean).length));tail=w.slice(-k).join(' ');}
+        onHeard(tail.trim(),false);};
       r.onend=()=>{if(native!==r)return;native=null;setMic(false);
         if(lastText&&!game.locked){onHeard(lastText,true);return;}
         if(game.active){startListen().catch(()=>{$('heard').textContent='Touche le micro pour répondre.';});}};
@@ -233,7 +239,7 @@ function startListen(){
   }
   return Promise.reject({code:'none'});
 }
-function pauseListen(){clearTimeout(settle);lastText='';if(native){base=seen;return;}if(dict&&listening){dict.stop().catch(()=>{});setMic(false);}}
+function pauseListen(){clearTimeout(settle);lastText='';if(native){baseFull=full;return;}if(dict&&listening){dict.stop().catch(()=>{});setMic(false);}}
 function stopListen(){clearTimeout(settle);lastText='';if(dict&&listening){dict.stop().catch(()=>{});}if(native){const n=native;native=null;n.onend=null;n.onresult=null;try{n.abort()}catch(e){}}setMic(false);}
 const micOK=()=>!!(dict||NativeSR);
 function micNote(){
@@ -279,7 +285,7 @@ async function ask(again){
   if(!game.chrono)$('prog').style.width=game.total?(game.i/game.total*100)+'%':'0';
   $('verdict').textContent='';$('verdict').className='verdict';$('heard').textContent='';$('tin').value='';
   pauseListen();
-  game.locked=false;base=seen;game.t0=performance.now();
+  game.locked=false;baseFull=full;game.t0=performance.now();
   startListen().catch(()=>{ if(!micOK())$('tin').focus(); });
   if(voice){speaking=true;say(qText(game.a,game.b)).then(()=>{speaking=false;});}
 }
