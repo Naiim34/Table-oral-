@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "Tables à l'oral",
+    "slug": "tables-oral",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#1f4fd8",
+    "splash": { "image": "./assets/splash-icon.png", "resizeMode": "contain", "backgroundColor": "#1f4fd8" },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.naiim34.tablesoral",
+      "buildNumber": "1",
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "com.naiim34.tablesoral",
+      "adaptiveIcon": {
+        "backgroundColor": "#1f4fd8",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "plugins": [
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Le micro sert à entendre tes réponses aux calculs.",
+          "speechRecognitionPermission": "La reconnaissance vocale transforme ta réponse dite à voix haute en nombre."
+        }
+      ]
+    ]
+  }
+}
