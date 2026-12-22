@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pythagore à l'oral</title>
+<meta name="description" content="Dicte ta rédaction de maths : l'appli l'écrit et la corrige.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d4a3c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pythagore">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="icon" href="icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--board:#1d4a3c;--chalk:#f6f3e6;--soft:#b9d0c4;--sun:#ffd54a;--paper:#fffef9;--rule:#d5dcf3;--ink:#1b2f8a;--txt:#23262f;--dim:#5d6270;--ok:#1b7f45;--ko:#c62f2f;--margin:#ef8d9a}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--board:#143329;--paper:#171a26;--rule:#262b40;--ink:#b9c6ff;--txt:#eceef6;--dim:#a4a9ba;--ok:#5ed492;--ko:#ff8a8a;--margin:#7c3c4a}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{height:100%;scroll-padding:160px 0 170px}
+body{margin:0;min-height:100%;background:var(--paper);color:var(--txt);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:12px;padding:8px 14px;font-weight:600}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.in{max-width:820px;margin:0 auto;padding-inline:18px}
+header{background:var(--board);color:var(--chalk);padding:14px 0 18px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1{font:400 28px/1.1 "Patrick Hand",cursive;margin:0}
+.kind{display:flex;border:1.5px solid var(--soft);border-radius:12px}
+.kind button{padding:4px 11px;font-size:14px}
+.kind [aria-pressed=true]{background:var(--chalk);color:#1d4a3c;border-radius:10px}
+.pb{display:grid;grid-template-columns:minmax(0,1fr);gap:6px 28px;align-items:center;margin-top:10px}
+@media(min-width:640px){.pb{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.pb p{margin:0;font-size:17px}
+.pb svg{width:100%;max-height:230px;display:block;transition:max-height .2s}
+/* pendant la dictée sur téléphone : la figure reste visible en petit, la copie prend la place */
+@media(max-width:639px){.dict header{position:sticky;top:0;z-index:1;padding:8px 0}.dict .top,.dict .pb p{display:none}.dict .pb{margin:0}.dict .pb svg{max-height:150px}}
+.pb svg text{font:400 21px "Patrick Hand",cursive;fill:var(--chalk);text-anchor:middle;dominant-baseline:central}
+.pb svg .pt{font-size:25px;fill:var(--sun)}
+.copy{position:relative;min-height:260px;padding-block:10px 24px;background:repeating-linear-gradient(transparent 0 39px,var(--rule) 39px 40px)}
+.copy .in{position:relative;padding-left:46px}
+.copy .in::before{content:"";position:absolute;left:32px;top:-10px;bottom:-24px;width:1.5px;background:var(--margin)}
+ol{list-style:none;margin:0;padding:0}
+.line{display:block;width:100%;text-align:left;min-height:40px;padding:0 6px;border-radius:6px;font:400 25px/40px "Patrick Hand",cursive;color:var(--ink);overflow-wrap:break-word}
+.line sup{font-size:.68em;line-height:0;vertical-align:.5em}
+.rad{border-top:1.6px solid;padding:0 3px;margin-left:-1px}
+.unk{font-style:normal;color:var(--ko);border-bottom:2px dotted}
+.hole{font-style:normal;opacity:.5}
+li{position:relative}
+.mark{position:absolute;left:-39px;top:8px;width:22px;height:24px}
+.msg{margin:2px 6px 8px;color:var(--ko);font-size:15.5px;line-height:1.4;background:var(--paper)}
+.edit{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0;background:var(--paper)}
+.edit input,.write input{flex:1 1 190px;font-size:18px;border:1.5px solid var(--dim);border-radius:10px;padding:8px 10px;background:var(--paper);min-height:44px}
+.solid{background:var(--ink);color:var(--paper)}
+.line-btn{border:1.5px solid var(--dim)}
+.empty{font:400 23px/40px "Patrick Hand",cursive;color:var(--dim);margin:0 6px}
+.result{padding:22px 0;border-top:2px solid var(--ink)}
+.result h2{font:400 32px/1.1 "Patrick Hand",cursive;margin:0 0 12px}
+.steps li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;padding:5px 0}
+.steps svg{width:22px;height:24px}
+.steps small{display:block;font-size:15px;color:var(--dim)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600;min-height:44px;padding-top:10px}
+.model{margin:0 0 10px;padding:0;font:400 21px/1.6 "Patrick Hand",cursive}
+.help{padding-block:6px 20px}
+.help li{padding:3px 0}
+.write{display:flex;gap:8px;margin-bottom:6px}
+.bar{position:fixed;inset:auto 0 0;background:var(--board);color:var(--chalk);padding:8px 0 calc(10px + env(safe-area-inset-bottom))}
+#heard{min-height:24px;font-size:15px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:center}
+#heard.info{direction:ltr;white-space:normal;color:var(--chalk)}
+.ctl{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-top:6px}
+.ctl button{border:1.5px solid var(--soft)}
+#mic{width:84px;height:84px;border-radius:50%;border:0;background:var(--sun);color:#1d4a3c;padding:0;display:grid;place-items:center}
+#mic svg{width:38px;height:38px}
+#mic.on{background:#ff6b5e;color:#fff;animation:p 1.4s infinite}
+#check{background:var(--chalk);color:#1d4a3c;border:0}
+@keyframes p{50%{box-shadow:0 0 0 10px #ff6b5e44}}
+@media(prefers-reduced-motion:reduce){#mic.on{animation:none}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <div class="top"><h1>Pythagore à l'oral</h1>
+    <div class="kind" id="kind" role="group" aria-label="Type d'exercice"><button type="button" data-k="pb">Problème</button><button type="button" data-k="tri">Triangle</button></div></div>
+  <div class="pb"><p id="txt"></p><svg id="fig" viewBox="0 0 340 220" role="img"></svg></div>
+</div></header>
+<main>
+  <section class="copy" aria-label="Ta copie"><div class="in">
+    <p class="empty" id="empty">Touche le micro et dicte ta rédaction.</p>
+    <ol id="copy" aria-live="polite"></ol>
+  </div></section>
+  <section class="result" id="result" hidden><div class="in">
+    <h2 id="verdict"></h2>
+    <ol class="steps" id="steps"></ol>
+    <div class="row"><button class="solid" id="next" type="button">Exercice suivant</button><button class="line-btn" id="again" type="button">Refaire celui-ci</button></div>
+    <details id="sol"><summary>Voir une rédaction possible</summary><ol class="model" id="model"></ol></details>
+  </div></section>
+  <section class="help"><div class="in">
+    <form class="write" id="write"><input id="typed" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Ou écris une ligne ici" aria-label="Écrire une ligne"><button class="solid" type="submit">Ajouter</button></form>
+    <details><summary>Ce que tu peux dire</summary><ul>
+      <li>« Le triangle est rectangle en… », « d'après le théorème de Pythagore »</li>
+      <li>Les côtés lettre par lettre, puis « au carré », « plus », « moins », « égale », « racine de »</li>
+      <li>« Efface » enlève la dernière ligne, « efface tout » vide la copie</li>
+      <li>« Je valide » ou « j'ai fini » lance la correction</li>
+      <li>Touche une ligne pour la corriger à la main</li></ul></details>
+    <button class="line-btn" id="report" type="button">Copier ce que le micro a entendu</button>
+  </div></section>
+</main>
+<div class="bar"><div class="in">
+  <div id="heard" class="info" role="status"></div>
+  <div class="ctl"><button id="undo" type="button">Effacer</button>
+    <button id="mic" type="button" aria-label="Dicter" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.91V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.59a6 6 0 0 0 5-5.91Z"/></svg></button>
+    <button id="check" type="button">Valider</button></div>
+</div></div>
+<script src="maths.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), M = Maths, fr = M.fr;
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('pythagore-' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('pythagore-' + k, JSON.stringify(v)); } catch (e) {} } };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+/* ---------- exercices ---------- */
+// T : nom du triangle, R : angle droit, P et Q : les deux autres points ; a = RP (vertical), b = RQ (horizontal), c = PQ
+const PB = [
+  { u: 'm', find: 'a', v: [[4, 3, 5], [2.4, 1, 2.6], [2, 1.5, 2.5], [8, 6, 10]], t: x => `Une échelle de ${x.c} m, notée [${x.PQ}], est posée contre un mur vertical. Son pied est à ${x.b} m du mur. À quelle hauteur ${x.RP} arrive-t-elle ?` },
+  { u: 'cm', find: 'c', v: [[60, 80, 100], [45, 60, 75], [30, 40, 50], [48, 64, 80]], t: x => `Un écran rectangulaire mesure ${x.b} cm de large et ${x.a} cm de haut. Quelle est la longueur de sa diagonale [${x.PQ}] ?` },
+  { u: 'm', find: 'c', v: [[60, 80, 100], [50, 120, 130], [30, 40, 50], [80, 150, 170]], t: x => `Un parc est rectangulaire : ${x.b} m de long et ${x.a} m de large. On le traverse en diagonale, de ${x.P} à ${x.Q}. Quelle distance ${x.PQ} parcourt-on ?` },
+  { u: 'm', find: 'c', v: [[12, 5, 13], [8, 6, 10], [12, 9, 15], [15, 8, 17]], t: x => `Un mât vertical de ${x.a} m est tenu par un câble [${x.PQ}], accroché à son sommet et fixé au sol à ${x.b} m du pied. Quelle est la longueur du câble ?` },
+  { u: 'm', find: 'b', v: [[5, 12, 13], [6, 8, 10], [9, 12, 15], [8, 15, 17]], t: x => `Une tyrolienne [${x.PQ}] de ${x.c} m part du haut d'une plateforme de ${x.a} m, à la verticale du point ${x.R}. À quelle distance ${x.RQ} du pied de la plateforme touche-t-elle le sol ?` }
+];
+const TR = [[3, 4, 5], [6, 8, 10], [5, 12, 13], [9, 12, 15], [8, 15, 17], [12, 16, 20], [7, 24, 25], [1.5, 2, 2.5]];
+let kind = store.get('kind', 'pb'), ex = null, lastT = null;
+function newEx() {
+  const pts = pick(['OCF', 'OCH', 'OFH', 'CFH']), R = pick([...pts]);
+  let [P, Q] = [...pts].filter(x => x !== R); if (Math.random() < .5) [P, Q] = [Q, P];
+  const pb = kind === 'pb' ? pick(PB.filter(p => p !== lastT)) : null;
+  lastT = pb;
+  let [a, b, c] = pick(pb ? pb.v : TR); if (!pb && Math.random() < .5) [a, b] = [b, a];
+  const find = pb ? pb.find : pick(['a', 'b', 'c', 'c']), unit = pb ? pb.u : 'cm';
+  const side = { a: R + P, b: R + Q, c: P + Q }, val = { a, b, c };
+  const x = { P, Q, R, RP: R + P, RQ: R + Q, PQ: P + Q, a: fr(a), b: fr(b), c: fr(c) };
+  const known = ['a', 'b', 'c'].filter(k => k !== find).map(k => `${side[k]} = ${fr(val[k])} ${unit}`).join(' et ');
+  ex = { pts, right: R, unknown: side[find], unit, len: { [M.key(R + P)]: a, [M.key(R + Q)]: b, [M.key(P + Q)]: c },
+    P, Q, a, b, c, find, flip: Math.random() < .5, text: pb ? pb.t(x) : `${pts} est un triangle rectangle en ${R}, avec ${known}. Calcule ${side[find]}.` };
+  $('txt').textContent = ex.text.replace(/(\d) (c?m)\b/g, '$1\u00a0$2'); figure(); reset();
+}
+function figure() {
+  const { a, b, c, find, flip, unit, right: R, P, Q } = ex;
+  let r = b / a; r = Math.min(1.7, Math.max(.7, r)); // figure lisible même si le triangle est très plat
+  const h = Math.min(142, 215 / r), w = h * r, x0 = 170 - w / 2, y0 = 110 + h / 2;
+  const X = x => (flip ? 340 - x : x), s = flip ? -1 : 1;
+  const r0 = [X(x0), y0], p = [X(x0), y0 - h], q = [X(x0 + w), y0], L = k => (k === find ? '?' : fr(ex[k]) + ' ' + unit);
+  const n = Math.hypot(h, w), mx = (p[0] + q[0]) / 2 + s * h / n * 34, my = (p[1] + q[1]) / 2 - w / n * 22;
+  $('fig').innerHTML = `<path d="M${p}L${r0}L${q}Z" fill="#ffffff12" stroke="var(--chalk)" stroke-width="3" stroke-linejoin="round"/><path d="M${r0[0] + s * 15} ${y0}v-15h${-s * 15}" fill="none" stroke="var(--sun)" stroke-width="2"/>
+  <text class="pt" x="${p[0] - s * 4}" y="${p[1] - 17}">${P}</text><text class="pt" x="${r0[0] - s * 14}" y="${y0 + 13}">${R}</text><text class="pt" x="${q[0] + s * 14}" y="${y0 + 11}">${Q}</text>
+  <text x="${p[0] - s * 34}" y="${y0 - h / 2}">${L('a')}</text><text x="${(r0[0] + q[0]) / 2}" y="${y0 + 19}">${L('b')}</text><text x="${mx}" y="${my}">${L('c')}</text>`;
+  $('fig').setAttribute('aria-label', `Triangle ${ex.pts} rectangle en ${R}`);
+}
+
+/* ---------- copie ---------- */
+// base : lignes déjà fixées ; said : texte dicté depuis ; live : ce que le micro est en train d'entendre
+let base = [], said = '', live = '', cut = '', lines = [], fixes = null, editing = -1, auto = 0;
+const OK = '<svg viewBox="0 0 22 24" fill="none" stroke="var(--ok)" stroke-width="3" stroke-linecap="round" aria-label="Juste"><path d="M3 13l5 6L19 5"/></svg>', KO = '<svg viewBox="0 0 22 24" fill="none" stroke="var(--ko)" stroke-width="3" stroke-linecap="round" aria-label="À revoir"><path d="M4 5l14 14M18 5L4 19"/></svg>';
+function read() {
+  const r = M.parse(said + ' ' + tail(), ex, base);
+  lines = r.lines; fixes = null; $('result').hidden = true;
+  draw();
+  if (rec && lines.length) $('copy').lastElementChild.scrollIntoView({ block: 'nearest' });
+  clearTimeout(auto);
+  if (r.valid) auto = setTimeout(validate, 1000);
+}
+function draw() {
+  $('empty').hidden = lines.length > 0;
+  $('copy').innerHTML = lines.map((l, i) => {
+    if (i === editing) return `<li><form class="edit" data-i="${i}"><input id="editing" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Corriger la ligne"><button class="solid" type="submit">OK</button><button class="line-btn" type="button" data-del="${i}">Supprimer</button></form></li>`;
+    const f = fixes && fixes[i];
+    return `<li>${f && f.ok !== null ? `<span class="mark">${f.ok ? OK : KO}</span>` : ''}<button class="line" type="button" data-i="${i}">${M.lineHTML(l)}</button>${f && f.msg ? `<p class="msg"></p>` : ''}</li>`;
+  }).join('');
+  if (fixes) { const m = fixes.filter(f => f.msg); $('copy').querySelectorAll('.msg').forEach((e, i) => { e.textContent = m[i].msg; }); }
+  if (editing >= 0 && $('editing')) { $('editing').value = M.lineText(lines[editing]); $('editing').focus(); }
+}
+// Safari allonge toujours la même phrase : on ne relit que la partie dite depuis la dernière correction à la main
+function tail() {
+  if (!cut) return live;
+  if (live.startsWith(cut)) return live.slice(cut.length);
+  return live.split(' ').slice(cut.split(' ').length).join(' ');
+}
+function freeze() { log(); base = lines.slice(); said = ''; cut = live; }
+function change(f) { clearTimeout(auto); freeze(); f(base); editing = -1; read(); }
+function reset() { clearTimeout(auto); stop(); log(); base = []; said = ''; live = ''; cut = ''; editing = -1; read(); info(SR ? 'Touche le micro pour commencer.' : NOMIC); }
+function validate() {
+  clearTimeout(auto);
+  if (!lines.length) { info('Ta copie est vide : dicte d\'abord ta rédaction.'); return; }
+  stop(); editing = -1; freeze();
+  const r = M.check(lines, ex);
+  fixes = r.notes; draw();
+  const n = r.steps.filter(s => s.ok).length;
+  $('verdict').textContent = r.ok ? 'Bravo, ta rédaction est complète !' : n === 6 ? 'Presque : une ligne est à revoir' : `${n} étape${n > 1 ? 's' : ''} sur 6`;
+  $('steps').innerHTML = r.steps.map(s => `<li>${s.ok ? OK : KO}<span>${s.label}${s.ok ? '' : `<small>${s.tip}</small>`}</span></li>`).join('');
+  $('model').innerHTML = M.model(ex).map(s => `<li>${M.parse(s, ex).lines.map(M.lineHTML).join('')}</li>`).join('');
+  $('sol').open = false; $('result').hidden = false;
+  info(r.ok ? 'Bravo !' : 'Corrige ta copie, puis valide à nouveau.');
+  $('result').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+}
+$('copy').onclick = e => {
+  const d = e.target.closest('[data-del]'), b = e.target.closest('.line');
+  if (d) change(l => l.splice(+d.dataset.del, 1));
+  else if (b) { clearTimeout(auto); stop(); freeze(); editing = +b.dataset.i; draw(); }
+};
+$('copy').onsubmit = e => { e.preventDefault(); const i = +e.target.dataset.i, v = M.parse($('editing').value, ex).lines; change(l => l.splice(i, 1, ...v)); };
+$('write').onsubmit = e => { e.preventDefault(); const v = $('typed').value.trim(); if (!v) return; $('typed').value = ''; const r = M.parse(v, ex); change(l => l.push(...r.lines)); if (r.valid) validate(); };
+$('undo').onclick = () => change(l => l.pop());
+$('check').onclick = validate;
+$('next').onclick = () => { newEx(); scrollTo(0, 0); };
+$('again').onclick = () => { reset(); scrollTo(0, 0); };
+const drawKind = () => $('kind').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === kind));
+$('kind').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = b.dataset.k; store.set('kind', kind); drawKind(); newEx(); };
+
+/* ---------- micro ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const NOMIC = 'Le micro ne marche pas dans ce navigateur. Ouvre la page dans Safari ou Chrome, ou écris tes lignes.';
+let rec = null, want = false, began = 0, quick = 0;
+const android = /android/i.test(navigator.userAgent);
+function info(t) { $('heard').className = 'info'; $('heard').textContent = t; }
+function setMic(on) { document.body.classList.toggle('dict', on); $('mic').classList.toggle('on', on); $('mic').setAttribute('aria-pressed', on); $('mic').setAttribute('aria-label', on ? 'Arrêter le micro' : 'Dicter'); }
+function heard(ev) {
+  const parts = [];
+  for (let i = 0; i < ev.results.length; i++) {
+    const r = ev.results[i];
+    // plusieurs propositions : on garde la plus lisible en maths, jamais la plus juste
+    let best = r[0].transcript;
+    if (r.length > 1) { let top = M.clarity(best, ex); for (let j = 1; j < r.length; j++) { const c = M.clarity(r[j].transcript, ex); if (c > top) { top = c; best = r[j].transcript; } } }
+    best = best.trim();
+    // Chrome sur Android répète le début de la phrase dans chaque résultat
+    if (android && parts.length && best.startsWith(parts[parts.length - 1])) parts.pop();
+    if (best) parts.push(best);
+  }
+  live = parts.join(' ').replace(/\s+/g, ' ');
+  const t = tail().trim();
+  if (t) { $('heard').className = ''; $('heard').textContent = '\u200e' + t; }
+  read();
+}
+const bank = () => { said = (said + ' ' + tail()).trim(); live = ''; cut = ''; }; // le micro s'est coupé : on garde ce qui a été dit
+function listen() {
+  const r = new SR(); rec = r;
+  r.lang = 'fr-FR'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 5;
+  r.onresult = ev => { if (rec === r) heard(ev); };
+  r.onerror = ev => {
+    if (rec !== r) return;
+    if (/not-allowed|service-not-allowed/.test(ev.error)) { want = false; info('Le micro est bloqué. Autorise-le dans les réglages du navigateur, puis touche le micro.'); }
+    else if (ev.error === 'network') { want = false; info('Pas de connexion : la dictée a besoin d\'internet.'); }
+    else if (ev.error === 'audio-capture') { want = false; info('Aucun micro trouvé.'); }
+  };
+  r.onend = () => {
+    if (rec !== r) return;
+    rec = null; bank();
+    quick = Date.now() - began < 1500 ? quick + 1 : 0;
+    if (want && quick < 3) { try { listen(); return; } catch (e) {} }
+    setMic(false);
+    if (want) info('Le micro s\'est arrêté. Touche-le pour continuer.');
+    want = false;
+  };
+  began = Date.now(); r.start(); setMic(true);
+}
+function start() {
+  if (!SR) { info(NOMIC); return; }
+  if (editing >= 0) { editing = -1; draw(); }
+  want = true; quick = 0;
+  try { listen(); info('Je t\'écoute…'); } catch (e) { rec = null; want = false; setMic(false); info('Le micro n\'a pas démarré. Touche-le encore une fois.'); }
+}
+function stop() {
+  want = false; clearTimeout(auto);
+  if (rec) { const r = rec; rec = null; bank(); try { r.abort(); } catch (e) {} }
+  setMic(false);
+}
+$('mic').onclick = () => {
+  if (!rec) return start();
+  want = false; info('Micro coupé. Touche-le pour continuer.');
+  const r = rec; try { r.stop(); } catch (e) {} // stop() laisse arriver les derniers mots
+  setTimeout(() => { if (rec === r) stop(); }, 1500);
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+
+/* ---------- journal, pour améliorer la compréhension ---------- */
+let journal = store.get('log', []);
+function log() {
+  const t = (said + ' ' + tail()).trim(); if (!t || !ex) return;
+  journal.push({ tri: ex.pts, t, l: lines.slice(base.length).map(M.lineText) }); journal = journal.slice(-30); store.set('log', journal);
+}
+$('report').onclick = async () => {
+  const now = (said + ' ' + tail()).trim(), all = now ? [...journal, { tri: ex.pts, t: now, l: lines.map(M.lineText) }] : journal;
+  if (!all.length) { info('Rien à copier : le micro n\'a encore rien entendu.'); return; }
+  try { await navigator.clipboard.writeText(all.map(x => `[${x.tri}] Entendu : ${x.t}\nÉcrit : ${x.l.join(' | ')}`).join('\n\n')); info('Copié. Colle-le dans la conversation avec Claude.'); }
+  catch (e) { info('La copie n\'a pas marché.'); }
+};
+drawKind(); newEx();
+}
+</script>
+</body>
+</html>
